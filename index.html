@@ -1,0 +1,531 @@
+<!--
+  FIX MY BLOCK — first draft
+  A community road-reporting tool. Neighbors report bad roads,
+  everyone sees them, and the worst ones rise to the top by votes.
+
+  This is a single self-contained file so you can open it, click around,
+  and use it as a reference when you rebuild it in Lovable.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --asphalt:    #1b1b1f;   /* dark background, like fresh blacktop */
+    --asphalt-2:  #26262b;   /* slightly lifted panels */
+    --paint:      #f4f1e9;   /* warm road-paint white for cards */
+    --paint-dim:  #d9d4c7;
+    --amber:      #ffb800;   /* hi-vis safety amber */
+    --amber-deep: #e09e00;
+    --ink:        #1b1b1f;   /* text on light cards */
+    --ink-soft:   #5c5c63;
+    --line:       #e2ddd0;
+    --red:        #d94b3b;   /* high severity */
+    --orange:     #e8923a;   /* medium severity */
+    --green:      #4f9e6a;   /* low severity */
+    --radius:     14px;
+    --shadow:     0 2px 0 rgba(0,0,0,.18), 0 10px 24px rgba(0,0,0,.22);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--asphalt);
+    color: var(--paint);
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+  }
+
+  /* hazard-stripe band — the signature element, pulled from road signage */
+  .hazard {
+    height: 14px;
+    background-image: repeating-linear-gradient(
+      45deg,
+      var(--amber) 0 22px,
+      var(--asphalt) 22px 44px
+    );
+  }
+
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 0 20px; }
+
+  /* ---------- header ---------- */
+  header { padding: 34px 0 26px; }
+  .brandrow { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .brand {
+    font-family: "Oswald", sans-serif;
+    font-weight: 700;
+    font-size: clamp(34px, 7vw, 58px);
+    letter-spacing: .5px;
+    text-transform: uppercase;
+    line-height: .95;
+    margin: 0;
+  }
+  .brand .my { color: var(--amber); }
+  .tagline {
+    font-family: "Oswald", sans-serif;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    font-size: 14px;
+    color: var(--paint-dim);
+    margin: 10px 0 0;
+  }
+  .blurb { color: var(--paint-dim); max-width: 60ch; margin: 14px 0 0; font-size: 15px; }
+
+  .stats { display: flex; gap: 28px; margin-top: 22px; flex-wrap: wrap; }
+  .stat .n {
+    font-family: "Oswald", sans-serif;
+    font-weight: 700;
+    font-size: 30px;
+    color: var(--amber);
+    line-height: 1;
+  }
+  .stat .l {
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    font-size: 11px;
+    color: var(--paint-dim);
+    margin-top: 4px;
+  }
+
+  /* ---------- layout ---------- */
+  .grid {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 26px;
+    align-items: start;
+    padding-bottom: 60px;
+  }
+  @media (max-width: 820px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  /* ---------- cards ---------- */
+  .card {
+    background: var(--paint);
+    color: var(--ink);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .panel { padding: 22px; position: sticky; top: 18px; }
+  @media (max-width: 820px) { .panel { position: static; } }
+
+  .panel h2, .feed-head h2 {
+    font-family: "Oswald", sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-size: 20px;
+    margin: 0 0 4px;
+  }
+  .panel .sub { color: var(--ink-soft); font-size: 13px; margin: 0 0 18px; }
+
+  label {
+    display: block;
+    font-weight: 600;
+    font-size: 13px;
+    margin: 14px 0 6px;
+  }
+  input[type="text"], select, textarea {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    font: inherit;
+    color: var(--ink);
+    background: #fff;
+  }
+  textarea { resize: vertical; min-height: 78px; }
+  input:focus, select:focus, textarea:focus {
+    outline: 3px solid rgba(255,184,0,.45);
+    border-color: var(--amber-deep);
+  }
+
+  .seg { display: flex; gap: 8px; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label {
+    flex: 1;
+    margin: 0;
+    text-align: center;
+    padding: 9px 4px;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all .12s;
+  }
+  .seg input:checked + label { border-color: var(--ink); background: var(--ink); color: var(--paint); }
+  .seg input:focus-visible + label { outline: 3px solid rgba(255,184,0,.55); }
+
+  .photo-row { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+  .photo-btn {
+    font: inherit; font-size: 13px; font-weight: 600;
+    padding: 9px 12px; border: 1.5px dashed var(--line);
+    border-radius: 10px; background: #fff; cursor: pointer;
+  }
+  .photo-btn:hover { border-color: var(--ink); }
+  #preview { width: 46px; height: 46px; object-fit: cover; border-radius: 8px; display: none; }
+
+  .submit {
+    width: 100%; margin-top: 20px;
+    font-family: "Oswald", sans-serif; text-transform: uppercase; letter-spacing: 1px;
+    font-size: 16px; font-weight: 700;
+    padding: 14px; border: none; border-radius: 10px;
+    background: var(--amber); color: var(--ink);
+    cursor: pointer; transition: transform .08s, background .12s;
+  }
+  .submit:hover { background: var(--amber-deep); }
+  .submit:active { transform: translateY(1px); }
+
+  /* ---------- feed ---------- */
+  .feed-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin: 4px 0 16px;
+  }
+  .feed-head h2 { color: var(--paint); }
+  .feed-head .hint { color: var(--paint-dim); font-size: 13px; }
+
+  .report {
+    background: var(--paint);
+    color: var(--ink);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 18px;
+    margin-bottom: 14px;
+    display: grid;
+    grid-template-columns: 78px 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 480px) { .report { grid-template-columns: 64px 1fr; gap: 12px; } }
+
+  /* vote column */
+  .vote {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .vote button {
+    width: 100%; cursor: pointer;
+    border: 1.5px solid var(--line); background: #fff;
+    border-radius: 10px; padding: 8px 0;
+    font-size: 20px; line-height: 1; transition: all .12s;
+  }
+  .vote button:hover { border-color: var(--amber-deep); background: #fff8e6; }
+  .vote button.voted { background: var(--amber); border-color: var(--amber-deep); }
+  .vote .count {
+    font-family: "Oswald", sans-serif; font-weight: 700; font-size: 22px;
+  }
+  .vote .votelabel { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-soft); }
+
+  .report .body { min-width: 0; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .chip {
+    font-family: "Oswald", sans-serif; font-weight: 600;
+    text-transform: uppercase; letter-spacing: .5px; font-size: 11px;
+    padding: 3px 9px; border-radius: 999px;
+  }
+  .chip.sev-high { background: var(--red); color: #fff; }
+  .chip.sev-med  { background: var(--orange); color: #fff; }
+  .chip.sev-low  { background: var(--green); color: #fff; }
+  .chip.type     { background: var(--ink); color: var(--paint); }
+
+  .report h3 { margin: 2px 0 2px; font-size: 16px; }
+  .report .loc { font-size: 13px; color: var(--ink-soft); display: flex; align-items: center; gap: 5px; }
+  .report .desc { margin: 8px 0 0; font-size: 14px; word-break: break-word; }
+  .report .ago { font-size: 12px; color: var(--ink-soft); margin-top: 8px; }
+  .report img.shot {
+    margin-top: 10px; width: 100%; max-height: 200px; object-fit: cover;
+    border-radius: 10px; display: block;
+  }
+
+  .empty {
+    background: var(--asphalt-2); border: 1.5px dashed #3a3a42;
+    border-radius: var(--radius); padding: 40px 24px; text-align: center;
+    color: var(--paint-dim);
+  }
+  .empty strong { color: var(--paint); display: block; font-size: 17px; margin-bottom: 6px;
+    font-family: "Oswald", sans-serif; text-transform: uppercase; letter-spacing: 1px; }
+
+  footer { color: var(--paint-dim); font-size: 12px; text-align: center; padding: 0 0 40px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+
+<div class="hazard"></div>
+
+<header>
+  <div class="wrap">
+    <div class="brandrow">
+      <h1 class="brand">Fix <span class="my">My</span> Block</h1>
+    </div>
+    <p class="tagline">Report the roads they keep ignoring</p>
+    <p class="blurb">The money shows up for the routes visitors will drive. This is for the streets the rest of us drive every day. Report a problem, and vote up the ones that need fixing most.</p>
+    <div class="stats">
+      <div class="stat"><div class="n" id="stat-reports">0</div><div class="l">Reports</div></div>
+      <div class="stat"><div class="n" id="stat-votes">0</div><div class="l">Votes cast</div></div>
+      <div class="stat"><div class="n" id="stat-top">—</div><div class="l">Most-voted street</div></div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+
+    <!-- ===== REPORT FORM ===== -->
+    <div class="card panel">
+      <h2>Report a problem</h2>
+      <p class="sub">Takes about 30 seconds. Be specific so the city can't shrug it off.</p>
+
+      <label for="loc">Where is it?</label>
+      <input type="text" id="loc" placeholder="e.g. Elm St between 12th & 14th" maxlength="80">
+
+      <label for="type">What's the problem?</label>
+      <select id="type">
+        <option value="Pothole">Pothole</option>
+        <option value="Cracked road">Cracked / crumbling road</option>
+        <option value="Flooding">Flooding / drainage</option>
+        <option value="No lights">Broken / no street lights</option>
+        <option value="Faded markings">Faded lane markings</option>
+        <option value="Sidewalk">Broken sidewalk</option>
+        <option value="Other">Other</option>
+      </select>
+
+      <label>How bad is it?</label>
+      <div class="seg" role="radiogroup" aria-label="Severity">
+        <input type="radio" name="sev" id="sev-low" value="low">
+        <label for="sev-low">Annoying</label>
+        <input type="radio" name="sev" id="sev-med" value="med" checked>
+        <label for="sev-med">Bad</label>
+        <input type="radio" name="sev" id="sev-high" value="high">
+        <label for="sev-high">Dangerous</label>
+      </div>
+
+      <label for="desc">Describe it</label>
+      <textarea id="desc" placeholder="What's going on, how long it's been there, who it affects…" maxlength="400"></textarea>
+
+      <label>Photo (optional)</label>
+      <div class="photo-row">
+        <button type="button" class="photo-btn" id="photo-btn">Add photo</button>
+        <input type="file" id="photo" accept="image/*" hidden>
+        <img id="preview" alt="Photo preview">
+      </div>
+
+      <button class="submit" id="submit">Post report</button>
+    </div>
+
+    <!-- ===== FEED ===== -->
+    <div>
+      <div class="feed-head">
+        <h2>The block</h2>
+        <span class="hint">Sorted by votes</span>
+      </div>
+      <div id="feed"></div>
+    </div>
+
+  </div>
+</div>
+
+<footer class="wrap">
+  Reports posted here are visible to everyone using this page. First draft — built to grow.
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var STORE_KEY = "fixmyblock:reports";
+  var VOTED_KEY = "fixmyblock:voted";
+  var hasStore = typeof window !== "undefined" && window.storage && typeof window.storage.get === "function";
+
+  // in-memory fallback so the page always works, even without storage
+  var reports = [];
+  var votedIds = {};
+  var pendingPhoto = null;
+
+  // a few realistic examples so the feed isn't empty on first open
+  var SEED = [
+    { id: "ex1", loc: "Prospect Ave near 39th",   type: "Pothole",       sev: "high", votes: 14,
+      desc: "Crater in the right lane has popped two tires on my street this month. It's been there since winter.",
+      photo: null, ts: Date.now() - 1000*60*60*26 },
+    { id: "ex2", loc: "Brooklyn Ave & 27th",       type: "No lights",     sev: "high", votes: 9,
+      desc: "Three street lights out in a row. Pitch black walking the kids to the bus stop.",
+      photo: null, ts: Date.now() - 1000*60*60*52 },
+    { id: "ex3", loc: "Olive St between 18th & 20th", type: "Flooding",   sev: "med",  votes: 5,
+      desc: "Drain backs up every time it rains hard. Water sits for days.",
+      photo: null, ts: Date.now() - 1000*60*60*73 }
+  ];
+
+  function $(id) { return document.getElementById(id); }
+
+  // ---- load ----
+  async function load() {
+    if (hasStore) {
+      try {
+        var r = await window.storage.get(STORE_KEY, true);   // shared = visible to all
+        if (r && r.value) reports = JSON.parse(r.value);
+      } catch (e) { /* no key yet — fine */ }
+      try {
+        var v = await window.storage.get(VOTED_KEY, false);  // personal
+        if (v && v.value) votedIds = JSON.parse(v.value);
+      } catch (e) { /* none yet */ }
+    }
+    if (!reports || reports.length === 0) reports = SEED.slice();
+    render();
+  }
+
+  async function saveReports() {
+    if (!hasStore) return;
+    try { await window.storage.set(STORE_KEY, JSON.stringify(reports), true); }
+    catch (e) { console.error("Could not save reports", e); }
+  }
+  async function saveVoted() {
+    if (!hasStore) return;
+    try { await window.storage.set(VOTED_KEY, JSON.stringify(votedIds), false); }
+    catch (e) { console.error("Could not save votes", e); }
+  }
+
+  // ---- helpers ----
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c];
+    });
+  }
+  function timeAgo(ts) {
+    var s = Math.floor((Date.now() - ts) / 1000);
+    if (s < 60) return "just now";
+    var m = Math.floor(s/60); if (m < 60) return m + (m===1?" min ago":" mins ago");
+    var h = Math.floor(m/60); if (h < 24) return h + (h===1?" hr ago":" hrs ago");
+    var d = Math.floor(h/24); return d + (d===1?" day ago":" days ago");
+  }
+  var SEV = { low:["sev-low","Annoying"], med:["sev-med","Bad"], high:["sev-high","Dangerous"] };
+
+  // ---- render ----
+  function render() {
+    var feed = $("feed");
+
+    // stats
+    var totalVotes = reports.reduce(function (a, r) { return a + (r.votes||0); }, 0);
+    $("stat-reports").textContent = reports.length;
+    $("stat-votes").textContent = totalVotes;
+    var top = reports.slice().sort(function (a,b){ return (b.votes||0)-(a.votes||0); })[0];
+    $("stat-top").textContent = top ? top.loc.split(" ").slice(0,2).join(" ") : "—";
+
+    if (reports.length === 0) {
+      feed.innerHTML = '<div class="empty"><strong>No reports yet</strong>Be the first to call one out. Use the form to report a problem street.</div>';
+      return;
+    }
+
+    var sorted = reports.slice().sort(function (a, b) {
+      if ((b.votes||0) !== (a.votes||0)) return (b.votes||0) - (a.votes||0);
+      return (b.ts||0) - (a.ts||0);
+    });
+
+    feed.innerHTML = sorted.map(function (r) {
+      var sev = SEV[r.sev] || SEV.med;
+      var voted = !!votedIds[r.id];
+      var photo = r.photo ? '<img class="shot" src="'+r.photo+'" alt="Photo of the reported problem">' : "";
+      return ''
+        + '<div class="report">'
+        +   '<div class="vote">'
+        +     '<button data-id="'+esc(r.id)+'" class="vbtn'+(voted?' voted':'')+'" aria-pressed="'+voted+'" title="This needs fixing">▲</button>'
+        +     '<span class="count">'+(r.votes||0)+'</span>'
+        +     '<span class="votelabel">votes</span>'
+        +   '</div>'
+        +   '<div class="body">'
+        +     '<div class="chips">'
+        +       '<span class="chip '+sev[0]+'">'+sev[1]+'</span>'
+        +       '<span class="chip type">'+esc(r.type)+'</span>'
+        +     '</div>'
+        +     '<h3>'+esc(r.loc)+'</h3>'
+        +     (r.desc ? '<p class="desc">'+esc(r.desc)+'</p>' : "")
+        +     photo
+        +     '<div class="ago">'+timeAgo(r.ts)+'</div>'
+        +   '</div>'
+        + '</div>';
+    }).join("");
+
+    // wire up vote buttons
+    Array.prototype.forEach.call(feed.querySelectorAll(".vbtn"), function (btn) {
+      btn.addEventListener("click", function () { vote(btn.getAttribute("data-id")); });
+    });
+  }
+
+  // ---- vote (one per person per report) ----
+  async function vote(id) {
+    var r = reports.find(function (x) { return x.id === id; });
+    if (!r) return;
+    if (votedIds[id]) { r.votes = Math.max(0, (r.votes||0) - 1); delete votedIds[id]; }
+    else { r.votes = (r.votes||0) + 1; votedIds[id] = true; }
+    render();
+    await saveReports();
+    await saveVoted();
+  }
+
+  // ---- photo: downscale so it stays small enough to store ----
+  function handlePhoto(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      var img = new Image();
+      img.onload = function () {
+        var max = 900;
+        var scale = Math.min(1, max / Math.max(img.width, img.height));
+        var c = document.createElement("canvas");
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        pendingPhoto = c.toDataURL("image/jpeg", 0.6);
+        var p = $("preview");
+        p.src = pendingPhoto;
+        p.style.display = "block";
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // ---- submit ----
+  async function submit() {
+    var loc = $("loc").value.trim();
+    var desc = $("desc").value.trim();
+    if (!loc) { $("loc").focus(); $("loc").style.borderColor = "#d94b3b"; return; }
+
+    var sevEl = document.querySelector('input[name="sev"]:checked');
+    var report = {
+      id: "r" + Date.now() + Math.floor(Math.random()*1000),
+      loc: loc,
+      type: $("type").value,
+      sev: sevEl ? sevEl.value : "med",
+      desc: desc,
+      photo: pendingPhoto,
+      votes: 1,            // your own report starts with your vote
+      ts: Date.now()
+    };
+    reports.push(report);
+    votedIds[report.id] = true;
+
+    // reset form
+    $("loc").value = ""; $("loc").style.borderColor = "";
+    $("desc").value = "";
+    $("type").selectedIndex = 0;
+    $("sev-med").checked = true;
+    pendingPhoto = null;
+    $("preview").style.display = "none";
+    $("photo").value = "";
+
+    render();
+    await saveReports();
+    await saveVoted();
+  }
+
+  // ---- wire up ----
+  document.addEventListener("DOMContentLoaded", function () {
+    $("photo-btn").addEventListener("click", function () { $("photo").click(); });
+    $("photo").addEventListener("change", function (e) { handlePhoto(e.target.files[0]); });
+    $("submit").addEventListener("click", submit);
+    load();
+  });
+})();
+</script>
